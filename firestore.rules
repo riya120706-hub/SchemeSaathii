@@ -1,0 +1,202 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'password'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'preferredLanguage',
+        'state',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'preferredLanguage',
+        'state',
+        'beneficiaryGroup',
+        'annualIncomeRange',
+        'educationLevel',
+        'course',
+        'institutionType',
+        'admissionStatus',
+        'occupation',
+        'housingStatus',
+        'ageGroup',
+        'recentlyViewedSchemeIds',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+      data.preferredLanguage is string && data.preferredLanguage in ['en', 'hi', 'te'] &&
+      data.state is string && data.state.size() >= 2 && data.state.size() <= 60 &&
+      (!('beneficiaryGroup' in data) || (data.beneficiaryGroup is string && data.beneficiaryGroup.size() <= 60)) &&
+      (!('annualIncomeRange' in data) || (data.annualIncomeRange is string && data.annualIncomeRange.size() <= 60)) &&
+      (!('educationLevel' in data) || (data.educationLevel is string && data.educationLevel.size() <= 80)) &&
+      (!('course' in data) || (data.course is string && data.course.size() <= 120)) &&
+      (!('institutionType' in data) || (data.institutionType is string && data.institutionType.size() <= 120)) &&
+      (!('admissionStatus' in data) || (data.admissionStatus is string && data.admissionStatus.size() <= 60)) &&
+      (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 80)) &&
+      (!('housingStatus' in data) || (data.housingStatus is string && data.housingStatus.size() <= 80)) &&
+      (!('ageGroup' in data) || (data.ageGroup is string && data.ageGroup.size() <= 40)) &&
+      (!('recentlyViewedSchemeIds' in data) || (
+        data.recentlyViewedSchemeIds is list &&
+        data.recentlyViewedSchemeIds.size() <= 8 &&
+        (data.recentlyViewedSchemeIds.size() == 0 || data.recentlyViewedSchemeIds[0] is string)
+      )) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSchemeJourney(data, userId, schemeId) {
+      return data.keys().hasAll([
+        'uid',
+        'schemeId',
+        'schemeName',
+        'stage',
+        'collectedDocumentIds',
+        'completedTaskIds',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'schemeId',
+        'schemeName',
+        'stage',
+        'collectedDocumentIds',
+        'completedTaskIds',
+        'latestEligibilityOutcome',
+        'latestEligibilitySummary',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.schemeId is string && data.schemeId == schemeId && data.schemeId.size() >= 1 && data.schemeId.size() <= 100 && data.schemeId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.schemeName is string && data.schemeName.size() >= 1 && data.schemeName.size() <= 200 &&
+      data.stage is string && data.stage in [
+        'Exploring',
+        'Checking Eligibility',
+        'Collecting Documents',
+        'Ready to Apply',
+        'Application Submitted',
+        'Completed'
+      ] &&
+      data.collectedDocumentIds is list &&
+      data.collectedDocumentIds.size() <= 15 &&
+      (data.collectedDocumentIds.size() == 0 || data.collectedDocumentIds[0] is string) &&
+      data.completedTaskIds is list &&
+      data.completedTaskIds.size() <= 10 &&
+      data.completedTaskIds.hasOnly([
+        'read-guidelines',
+        'confirm-course',
+        'prepare-documents',
+        'visit-portal',
+        'complete-application',
+        'keep-copy'
+      ]) &&
+      (!('latestEligibilityOutcome' in data) || (data.latestEligibilityOutcome is string && data.latestEligibilityOutcome.size() <= 60)) &&
+      (!('latestEligibilitySummary' in data) || (data.latestEligibilitySummary is string && data.latestEligibilitySummary.size() <= 600)) &&
+      data.notes is string && data.notes.size() <= 2000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredLanguage',
+          'state',
+          'beneficiaryGroup',
+          'annualIncomeRange',
+          'educationLevel',
+          'course',
+          'institutionType',
+          'admissionStatus',
+          'occupation',
+          'housingStatus',
+          'ageGroup',
+          'recentlyViewedSchemeIds',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /savedSchemes/{schemeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(schemeId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(schemeId) &&
+          isValidSavedSchemeJourney(incoming(), userId, schemeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(schemeId) &&
+          isValidSavedSchemeJourney(incoming(), userId, schemeId) &&
+          incoming().uid == existing().uid &&
+          incoming().schemeId == existing().schemeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'stage',
+            'collectedDocumentIds',
+            'completedTaskIds',
+            'latestEligibilityOutcome',
+            'latestEligibilitySummary',
+            'notes',
+            'schemeName',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(schemeId);
+      }
+    }
+  }
+}

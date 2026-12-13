@@ -1,0 +1,6 @@
+{
+  "name": "SchemeSaathi",
+  "description": "Citizen-first government scheme discovery, deterministic eligibility gap analysis, preparation checklists, and multilingual AI citizen assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

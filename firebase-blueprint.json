@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Citizen preferences, optional eligibility context, and recently viewed scheme IDs for SchemeSaathi.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Citizen full name or display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Preferred UI and AI assistant language.",
+          "enum": ["en", "hi", "te"]
+        },
+        "state": {
+          "type": "string",
+          "description": "State or union territory of residence.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "beneficiaryGroup": {
+          "type": "string",
+          "description": "Optional self-selected beneficiary category.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "annualIncomeRange": {
+          "type": "string",
+          "description": "Optional approximate annual family income range.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "educationLevel": {
+          "type": "string",
+          "description": "Optional current education level.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "course": {
+          "type": "string",
+          "description": "Optional course or field of study.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "institutionType": {
+          "type": "string",
+          "description": "Optional institution type or name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "admissionStatus": {
+          "type": "string",
+          "description": "Optional admission status.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "occupation": {
+          "type": "string",
+          "description": "Optional occupation or livelihood status.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "housingStatus": {
+          "type": "string",
+          "description": "Optional current housing status.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "ageGroup": {
+          "type": "string",
+          "description": "Optional age bracket.",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "recentlyViewedSchemeIds": {
+          "type": "array",
+          "description": "Bounded list of up to 8 recently viewed scheme IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "preferredLanguage", "state", "createdAt", "updatedAt"]
+    },
+    "SavedSchemeJourney": {
+      "title": "SavedSchemeJourney",
+      "description": "Citizen's saved scheme, document checklist progress, journey stage, eligibility summary, and notes.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemeId": {
+          "type": "string",
+          "description": "Unique identifier of the saved scheme.",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemeName": {
+          "type": "string",
+          "description": "Official scheme name snapshot.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "stage": {
+          "type": "string",
+          "description": "Citizen-confirmed journey stage.",
+          "enum": [
+            "Exploring",
+            "Checking Eligibility",
+            "Collecting Documents",
+            "Ready to Apply",
+            "Application Submitted",
+            "Completed"
+          ]
+        },
+        "collectedDocumentIds": {
+          "type": "array",
+          "description": "Bounded list of collected scheme-specific document IDs."
+        },
+        "completedTaskIds": {
+          "type": "array",
+          "description": "Bounded list of completed preparation step IDs."
+        },
+        "latestEligibilityOutcome": {
+          "type": "string",
+          "description": "Latest deterministic eligibility result label.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "latestEligibilitySummary": {
+          "type": "string",
+          "description": "Plain-language summary of latest eligibility result.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "notes": {
+          "type": "string",
+          "description": "Citizen personal preparation notes.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the scheme was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the journey was updated."
+        }
+      },
+      "required": ["uid", "schemeId", "schemeName", "stage", "collectedDocumentIds", "completedTaskIds", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated citizen preferences, optional eligibility context, and recently viewed schemes."
+    },
+    "/users/{userId}/savedSchemes/{schemeId}": {
+      "schema": { "$ref": "#/entities/SavedSchemeJourney" },
+      "description": "Owner-isolated saved scheme document checklists, journey stages, eligibility snapshots, and notes."
+    }
+  }
+}
